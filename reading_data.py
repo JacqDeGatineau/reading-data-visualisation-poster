@@ -1,8 +1,7 @@
 import pandas as pd
-import plotly.express as px
+import plotly.graph_objects as go
 
 # Load all countries data to calculate true OECD average
-# Run export_all_data.R first to generate all_countries_reading.csv
 df_all = pd.read_csv('all_countries_reading.csv')
 
 # Calculate actual OECD average from all countries
@@ -12,47 +11,70 @@ oecd_avg = (
     .mean()
 )
 oecd_avg.columns = ['year', 'mean_read']
-oecd_avg['country_name'] = 'OECD Average'
 
-# Load Nordic countries data
-df_nordic = pd.read_csv('nordic_reading.csv')
+# Load Finland data
+df_finland = pd.read_csv('finland_reading.csv')
 
-# Compute the average reading score for each year and country
-yearly = (
-    df_nordic
-    .groupby(['year', 'country'], as_index=False)['read']
+# Compute the average reading score for each year (Finland)
+finland_yearly = (
+    df_finland
+    .groupby('year', as_index=False)['read']
     .mean()
 )
-yearly.columns = ['year', 'country', 'mean_read']
+finland_yearly.columns = ['year', 'mean_read']
 
-# Map country codes to full names
-country_names = {
-    'FIN': 'Finland',
-    'SWE': 'Sweden',
-    'NOR': 'Norway',
-    'DNK': 'Denmark',
-    'ISL': 'Iceland'
-}
-yearly['country_name'] = yearly['country'].map(country_names)
+# Create figure
+fig = go.Figure()
 
-# Combine Nordic data with calculated OECD average
-combined = pd.concat([yearly[['year', 'mean_read', 'country_name']], oecd_avg])
+# Add Finland as filled area chart (fill to bottom of chart)
+fig.add_trace(go.Scatter(
+    x=finland_yearly['year'],
+    y=finland_yearly['mean_read'],
+    fill='tonexty',
+    fillcolor='#2E4A80',
+    line=dict(color='#2E4A80', width=2),
+    name='Finland',
+    mode='lines'
+))
 
-# Plot the trend for all countries
-fig = px.line(
-    combined,
-    x='year',
-    y='mean_read',
-    color='country_name',
-    markers=True,
-    title='Nordic Countries PISA Reading Scores by Year',
-    labels={'year': 'Year', 'mean_read': 'Mean Reading Score', 'country_name': 'Country'},
-    color_discrete_map={'OECD Average': 'gray'}
+# Add a baseline at y=450 (invisible) to fill from
+fig.add_trace(go.Scatter(
+    x=finland_yearly['year'],
+    y=[478] * len(finland_yearly),
+    fill=None,
+    line=dict(color='rgba(0,0,0,0)', width=0),
+    showlegend=False,
+    hoverinfo='skip'
+))
+
+# Reorder traces so baseline comes first
+fig.data = fig.data[::-1]
+
+# Add OECD average as dotted line on top
+"""fig.add_trace(go.Scatter(
+    x=oecd_avg['year'],
+    y=oecd_avg['mean_read'],
+    line=dict(color='white', dash='dot', width=2),
+    name='OECD Average',
+    mode='lines'
+))"""
+
+# Update layout
+fig.update_layout(
+    title='Finnish PISA Reading Scores by Year',
+    font=dict(family='Lexend, sans-serif'),
+    xaxis=dict(
+        range=[2000, 2022],
+        tickfont=dict(size=12),
+        ticklabelstandoff=20
+    ),
+    yaxis=dict(
+        range=[478, 549],
+        tickfont=dict(size=12),
+        ticklabelstandoff=20
+    ),
+    hovermode='x unified',
+    showlegend=False,
 )
-
-# Make OECD average line dashed
-for trace in fig.data:
-    if trace.name == 'OECD Average':
-        trace.line.dash = 'dash'
 
 fig.show()
